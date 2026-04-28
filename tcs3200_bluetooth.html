@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TCS3200 — Leitor de Cor</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0d0f;
+    --surface: #16161a;
+    --surface2: #1e1e24;
+    --border: rgba(255,255,255,0.08);
+    --text: #f0eee8;
+    --muted: #888780;
+    --accent: #5DCAA5;
+    --accent2: #7F77DD;
+    --danger: #E24B4A;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 2rem 1rem;
+  }
+
+  header {
+    text-align: center;
+    margin-bottom: 2.5rem;
+  }
+
+  header h1 {
+    font-family: 'Space Mono', monospace;
+    font-size: 1.6rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--text);
+  }
+
+  header p {
+    font-size: 0.85rem;
+    color: var(--muted);
+    margin-top: 0.4rem;
+    font-family: 'Space Mono', monospace;
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 1.5rem;
+    width: 100%;
+    max-width: 520px;
+    margin-bottom: 1rem;
+  }
+
+  .card-label {
+    font-size: 0.7rem;
+    font-family: 'Space Mono', monospace;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    margin-bottom: 1rem;
+  }
+
+  /* STATUS BAR */
+  .status-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 1.25rem;
+  }
+
+  .dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: var(--muted);
+    flex-shrink: 0;
+    transition: background 0.3s;
+  }
+  .dot.connected { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+  .dot.error { background: var(--danger); }
+
+  #status-text {
+    font-size: 0.85rem;
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+  }
+
+  /* CONNECT BUTTON */
+  #btn-connect {
+    width: 100%;
+    padding: 0.85rem;
+    border-radius: 10px;
+    border: 1px solid var(--accent);
+    background: transparent;
+    color: var(--accent);
+    font-family: 'Space Mono', monospace;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: background 0.2s, color 0.2s;
+    letter-spacing: 0.05em;
+  }
+  #btn-connect:hover { background: var(--accent); color: #0d0d0f; }
+  #btn-connect:disabled { border-color: var(--border); color: var(--muted); cursor: not-allowed; background: transparent; }
+
+  /* COLOR PREVIEW */
+  #color-box {
+    width: 100%;
+    height: 160px;
+    border-radius: 12px;
+    background: #222;
+    border: 1px solid var(--border);
+    transition: background 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 1.25rem;
+    position: relative;
+    overflow: hidden;
+  }
+
+  #color-hex {
+    font-family: 'Space Mono', monospace;
+    font-size: 1.4rem;
+    font-weight: 700;
+    mix-blend-mode: difference;
+    color: white;
+    letter-spacing: 0.05em;
+  }
+
+  /* RGB BARS */
+  .channel-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 0.6rem;
+  }
+
+  .channel-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.75rem;
+    width: 14px;
+    color: var(--muted);
+  }
+
+  .bar-track {
+    flex: 1;
+    height: 8px;
+    background: var(--surface2);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+
+  .bar-fill {
+    height: 100%;
+    border-radius: 4px;
+    transition: width 0.2s ease;
+    width: 0%;
+  }
+  .bar-r { background: #E24B4A; }
+  .bar-g { background: #5DCAA5; }
+  .bar-b { background: #378ADD; }
+  .bar-c { background: #888780; }
+
+  .channel-val {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.75rem;
+    width: 30px;
+    text-align: right;
+    color: var(--text);
+  }
+
+  /* RAW VALUES */
+  .raw-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.5rem;
+  }
+
+  .raw-cell {
+    background: var(--surface2);
+    border-radius: 8px;
+    padding: 0.6rem 0.5rem;
+    text-align: center;
+    border: 1px solid var(--border);
+  }
+
+  .raw-cell .raw-lbl {
+    font-size: 0.65rem;
+    font-family: 'Space Mono', monospace;
+    color: var(--muted);
+    display: block;
+    margin-bottom: 0.3rem;
+    text-transform: uppercase;
+  }
+
+  .raw-cell .raw-num {
+    font-size: 1.1rem;
+    font-family: 'Space Mono', monospace;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  /* LOG */
+  #log {
+    background: var(--surface2);
+    border-radius: 8px;
+    padding: 0.75rem;
+    height: 90px;
+    overflow-y: auto;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--muted);
+    border: 1px solid var(--border);
+  }
+
+  #log p { margin-bottom: 0.2rem; }
+  #log .ok { color: var(--accent); }
+  #log .err { color: var(--danger); }
+
+  /* PINS */
+  .pins-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.4rem;
+  }
+  .pin-chip {
+    background: var(--surface2);
+    border-radius: 6px;
+    padding: 0.4rem 0.5rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border: 1px solid var(--border);
+  }
+  .pin-name { font-size: 0.7rem; color: var(--muted); font-family: 'Space Mono', monospace; }
+  .pin-num  { font-size: 0.75rem; color: var(--accent2); font-family: 'Space Mono', monospace; font-weight: 700; }
+
+  .no-bt {
+    background: #2a1a1a;
+    border: 1px solid #5a2222;
+    border-radius: 10px;
+    padding: 1rem;
+    color: #f09595;
+    font-size: 0.82rem;
+    font-family: 'Space Mono', monospace;
+    text-align: center;
+    display: none;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>// TCS3200</h1>
+  <p>color sensor — ESP32 bluetooth</p>
+</header>
+
+<div class="no-bt" id="no-bt-warning">
+  ⚠ Web Bluetooth não suportado neste browser.<br>Use Chrome ou Edge no desktop/Android.
+</div>
+
+<div class="card">
+  <div class="card-label">conexão bluetooth</div>
+  <div class="status-row">
+    <div class="dot" id="dot"></div>
+    <span id="status-text">desconectado</span>
+  </div>
+  <button id="btn-connect">conectar ao ESP32</button>
+</div>
+
+<div class="card">
+  <div class="card-label">cor detectada</div>
+  <div id="color-box">
+    <span id="color-hex">—</span>
+  </div>
+
+  <div class="channel-row">
+    <span class="channel-label">R</span>
+    <div class="bar-track"><div class="bar-fill bar-r" id="bar-r"></div></div>
+    <span class="channel-val" id="val-r">—</span>
+  </div>
+  <div class="channel-row">
+    <span class="channel-label">G</span>
+    <div class="bar-track"><div class="bar-fill bar-g" id="bar-g"></div></div>
+    <span class="channel-val" id="val-g">—</span>
+  </div>
+  <div class="channel-row">
+    <span class="channel-label">B</span>
+    <div class="bar-track"><div class="bar-fill bar-b" id="bar-b"></div></div>
+    <span class="channel-val" id="val-b">—</span>
+  </div>
+  <div class="channel-row">
+    <span class="channel-label" style="color:var(--muted)">C</span>
+    <div class="bar-track"><div class="bar-fill bar-c" id="bar-c"></div></div>
+    <span class="channel-val" id="val-c">—</span>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-label">valores brutos (Hz)</div>
+  <div class="raw-grid">
+    <div class="raw-cell"><span class="raw-lbl">R</span><span class="raw-num" id="raw-r">—</span></div>
+    <div class="raw-cell"><span class="raw-lbl">G</span><span class="raw-num" id="raw-g">—</span></div>
+    <div class="raw-cell"><span class="raw-lbl">B</span><span class="raw-num" id="raw-b">—</span></div>
+    <div class="raw-cell"><span class="raw-lbl">Clear</span><span class="raw-num" id="raw-c">—</span></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-label">pinos ESP32</div>
+  <div class="pins-grid">
+    <div class="pin-chip"><span class="pin-name">S0</span><span class="pin-num">18</span></div>
+    <div class="pin-chip"><span class="pin-name">S1</span><span class="pin-num">19</span></div>
+    <div class="pin-chip"><span class="pin-name">S2</span><span class="pin-num">21</span></div>
+    <div class="pin-chip"><span class="pin-name">S3</span><span class="pin-num">22</span></div>
+    <div class="pin-chip"><span class="pin-name">OUT</span><span class="pin-num">23</span></div>
+    <div class="pin-chip"><span class="pin-name">LED</span><span class="pin-num">32</span></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-label">log</div>
+  <div id="log"><p>aguardando conexão...</p></div>
+</div>
+
+<script>
+const SERVICE_UUID      = '6e400001-b5a4-f393-e0a9-e50e24dcca9e';
+const CHAR_RX_UUID      = '6e400002-b5a4-f393-e0a9-e50e24dcca9e';
+const CHAR_TX_UUID      = '6e400003-b5a4-f393-e0a9-e50e24dcca9e';
+
+let device, characteristic, buf = '';
+
+const dot        = document.getElementById('dot');
+const statusTxt  = document.getElementById('status-text');
+const btnConnect = document.getElementById('btn-connect');
+const logEl      = document.getElementById('log');
+const colorBox   = document.getElementById('color-box');
+const colorHex   = document.getElementById('color-hex');
+
+function log(msg, cls='') {
+  const p = document.createElement('p');
+  if (cls) p.className = cls;
+  p.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+  logEl.appendChild(p);
+  logEl.scrollTop = logEl.scrollHeight;
+}
+
+function setStatus(state) {
+  dot.className = 'dot ' + (state === 'ok' ? 'connected' : state === 'err' ? 'error' : '');
+  if (state === 'ok') { statusTxt.textContent = 'conectado'; statusTxt.style.color = 'var(--accent)'; }
+  else if (state === 'err') { statusTxt.textContent = 'erro / desconectado'; statusTxt.style.color = 'var(--danger)'; }
+  else { statusTxt.textContent = 'desconectado'; statusTxt.style.color = 'var(--muted)'; }
+}
+
+function toHex(n) { return n.toString(16).padStart(2,'0').toUpperCase(); }
+
+function parseAndRender(line) {
+  // Esperado: "R:123,G:456,B:789,C:999" (valores Hz brutos)
+  const m = line.match(/R:(\d+),G:(\d+),B:(\d+),C:(\d+)/i);
+  if (!m) return;
+
+  const [, r, g, b, c] = m.map(Number);
+  document.getElementById('raw-r').textContent = r;
+  document.getElementById('raw-g').textContent = g;
+  document.getElementById('raw-b').textContent = b;
+  document.getElementById('raw-c').textContent = c;
+
+  // Normaliza para 0-255 usando o clear como referência
+  const ref = c || 1;
+  const nr = Math.min(255, Math.round((r / ref) * 255));
+  const ng = Math.min(255, Math.round((g / ref) * 255));
+  const nb = Math.min(255, Math.round((b / ref) * 255));
+
+  document.getElementById('val-r').textContent = nr;
+  document.getElementById('val-g').textContent = ng;
+  document.getElementById('val-b').textContent = nb;
+  document.getElementById('val-c').textContent = Math.round((c / (c || 1)) * 100) + '%';
+
+  document.getElementById('bar-r').style.width = (nr/255*100).toFixed(1) + '%';
+  document.getElementById('bar-g').style.width = (ng/255*100).toFixed(1) + '%';
+  document.getElementById('bar-b').style.width = (nb/255*100).toFixed(1) + '%';
+  document.getElementById('bar-c').style.width = Math.min(100, Math.round(c/ref*100)) + '%';
+
+  const hex = `#${toHex(nr)}${toHex(ng)}${toHex(nb)}`;
+  colorBox.style.background = hex;
+  colorHex.textContent = hex;
+
+  // Contraste automático do texto
+  const lum = 0.299*nr + 0.587*ng + 0.114*nb;
+  colorHex.style.color = lum > 140 ? '#0d0d0f' : '#f0eee8';
+}
+
+function onData(event) {
+  const dec = new TextDecoder();
+  buf += dec.decode(event.target.value);
+  const lines = buf.split('\n');
+  buf = lines.pop();
+  lines.forEach(l => { if(l.trim()) parseAndRender(l.trim()); });
+}
+
+btnConnect.addEventListener('click', async () => {
+  if (device && device.gatt.connected) {
+    device.gatt.disconnect();
+    return;
+  }
+
+  try {
+    btnConnect.disabled = true;
+    btnConnect.textContent = 'procurando...';
+    log('a procurar dispositivo BLE...');
+
+    device = await navigator.bluetooth.requestDevice({
+      filters: [{ namePrefix: 'ESP32' }],
+      optionalServices: [SERVICE_UUID]
+    });
+
+    device.addEventListener('gattserverdisconnected', () => {
+      setStatus('err');
+      log('dispositivo desconectado', 'err');
+      btnConnect.textContent = 'conectar ao ESP32';
+      btnConnect.disabled = false;
+    });
+
+    log('a conectar a ' + device.name + '...');
+    const server  = await device.gatt.connect();
+    const service = await server.getPrimaryService(SERVICE_UUID);
+    characteristic = await service.getCharacteristic(CHAR_TX_UUID);
+
+    await characteristic.startNotifications();
+    characteristic.addEventListener('characteristicvaluechanged', onData);
+
+    setStatus('ok');
+    log('conectado a ' + device.name, 'ok');
+    btnConnect.textContent = 'desconectar';
+    btnConnect.disabled = false;
+  } catch(e) {
+    log('erro: ' + e.message, 'err');
+    setStatus('err');
+    btnConnect.textContent = 'conectar ao ESP32';
+    btnConnect.disabled = false;
+  }
+});
+
+if (!navigator.bluetooth) {
+  document.getElementById('no-bt-warning').style.display = 'block';
+  btnConnect.disabled = true;
+  btnConnect.textContent = 'bluetooth não suportado';
+}
+</script>
+</body>
+</html>
